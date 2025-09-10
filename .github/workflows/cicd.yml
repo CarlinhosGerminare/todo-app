@@ -1,0 +1,61 @@
+name: CI/CD - To-Do List API
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-test-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Checkout do código
+        uses: actions/checkout@v3
+
+      - name: 2. Construir imagem de teste
+        run: docker build -t todo-api-test ./app
+
+      - name: 3. Rodar container para teste em background
+        run: docker run -d -p 8000:8000 --name api-container todo-api-test
+
+      - name: 4. Testar a API
+        run: |
+          echo "Aguardando 10 segundos para a API iniciar..."
+          sleep 10
+
+          echo "Testando a rota GET (Listar Tarefas)..."
+          curl http://localhost:8000/tasks
+
+          echo -e "\nTestando a rota POST (Adicionar Tarefa 'Fazer CI/CD')..."
+          curl -X POST -H "Content-Type: application/json" \
+               -d '{"title": "Fazer CI/CD"}' http://localhost:8000/tasks
+
+          echo -e "\nVerificando se a nova tarefa foi adicionada..."
+          # Este comando vai falhar o pipeline se a tarefa não for encontrada!
+          curl http://localhost:8000/tasks | grep "Fazer CI/CD"
+
+      - name: 5. Parar container de teste
+        if: always() # Garante que este passo sempre rode, mesmo se o teste falhar
+        run: docker stop api-container
+
+      - name: 6. Login no Docker Hub (só acontece se os testes passarem)
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 7. Gerar metadados da imagem
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/todo-api
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: 8. Construir e Publicar a imagem final
+        uses: docker/build-push-action@v4
+        with:
+          context: ./app
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
