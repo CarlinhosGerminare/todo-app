@@ -19,8 +19,8 @@ jobs:
 
       - name: 4. Testar a API
         run: |
-          echo "Aguardando 10 segundos para a API iniciar..."
-          sleep 10
+          echo "Aguardando 20 segundos para a API iniciar..."
+          sleep 20
 
           echo "Testando a rota GET (Listar Tarefas)..."
           curl http://localhost:8000/tasks
